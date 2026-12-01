@@ -11,7 +11,7 @@
    - Testa a primeira mensagem antes de mandar o resto: se a Meta recusar (ainda bloqueada), para.
    - Carrinho abandonado fica de fora. */
 
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 300 };
 
 import { listarEnvios } from './_registro.js';
 import { enviarTemplate, normalizarTelefone, primeiroNome, montarLinkRastreio } from './webhook.js';
