@@ -45,7 +45,7 @@ function assinaturaValida(corpoBruto, assinatura) {
 /* Normaliza o telefone para o formato que a Meta espera: 55DDNNNNNNNNN
    Trata os casos brasileiros: com/sem +55, com/sem o nono dígito,
    com parênteses, traços e espaços. */
-function normalizarTelefone(bruto) {
+export function normalizarTelefone(bruto) {
   if (!bruto) return null;
   let n = String(bruto).replace(/\D/g, '');
 
@@ -62,7 +62,7 @@ function normalizarTelefone(bruto) {
   return '55' + n;
 }
 
-function primeiroNome(nomeCompleto) {
+export function primeiroNome(nomeCompleto) {
   if (!nomeCompleto) return 'tudo bem';
   return String(nomeCompleto).trim().split(/\s+/)[0];
 }
@@ -109,7 +109,7 @@ async function buscarPedido(orderId) {
 
 /* ----------------------------- WhatsApp API ----------------------------- */
 
-async function enviarTemplate(telefone, template, parametros) {
+export async function enviarTemplate(telefone, template, parametros) {
   if (!process.env.WHATSAPP_TOKEN) throw new Error('WHATSAPP_TOKEN não configurado');
   if (!process.env.WHATSAPP_PHONE_ID) throw new Error('WHATSAPP_PHONE_ID não configurado');
   if (!template) throw new Error('Nome do template não configurado (TEMPLATE_*)');
@@ -145,6 +145,18 @@ async function enviarTemplate(telefone, template, parametros) {
   if (!r.ok) throw new Error(`WhatsApp ${r.status}: ${JSON.stringify(resposta)}`);
   await registrarEnvio(resposta, template, telefone, parametros);
   return resposta;
+}
+
+/* Link de rastreio: na Use Arcanju o link completo é digitado no campo
+   "código de rastreio"; se vier um código puro, monta o link. */
+export function montarLinkRastreio(pedido) {
+  const bruto = (pedido.shipping_tracking_number || '').trim();
+  const urlOficial = (pedido.shipping_tracking_url || '').trim();
+  if (/^https?:\/\//i.test(bruto)) return bruto;
+  if (/^www\./i.test(bruto)) return 'https://' + bruto;
+  if (urlOficial) return urlOficial;
+  if (bruto) return `https://www.linkcorreios.com.br/?id=${bruto}`;
+  return 'https://suporte.usearcanju.com.br/';
 }
 
 /* ------------------------------ handler -------------------------------- */
@@ -259,21 +271,7 @@ async function processar(evento) {
   // O template usa 4 variáveis: a {{4}} recebe o link de rastreio.
   // Na Use Arcanju o link completo é digitado no campo "código de rastreio",
   // então ele é usado como está. Se vier um código puro, monta o link.
-  const bruto = (pedido.shipping_tracking_number || '').trim();
-  const urlOficial = (pedido.shipping_tracking_url || '').trim();
-
-  let linkRastreio;
-  if (/^https?:\/\//i.test(bruto)) {
-    linkRastreio = bruto;                       // já é um link: usa direto
-  } else if (/^www\./i.test(bruto)) {
-    linkRastreio = 'https://' + bruto;          // link sem o https
-  } else if (urlOficial) {
-    linkRastreio = urlOficial;                  // link que a transportadora enviou
-  } else if (bruto) {
-    linkRastreio = `https://www.linkcorreios.com.br/?id=${bruto}`;  // código puro
-  } else {
-    linkRastreio = 'https://suporte.usearcanju.com.br/';
-  }
+  const linkRastreio = montarLinkRastreio(pedido);
 
   console.log('[arcanju] rastreio:', linkRastreio);
 
